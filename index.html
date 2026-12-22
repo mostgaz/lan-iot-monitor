@@ -538,9 +538,9 @@
     }
 
     const openSheetEl = document.getElementById("btnOpenSheet");
-    if (openSheetEl && GOOGLE_SHEET_URL && !GOOGLE_SHEET_URL.includes("PUT_YOUR_")) {
-      openSheetEl.href = GOOGLE_SHEET_URL;
-    }
+if (openSheetEl && GOOGLE_SHEET_URL) {
+  openSheetEl.href = GOOGLE_SHEET_URL;
+}
 
     document.getElementById("btnToggleTheme").addEventListener("click", toggleTheme);
     document.getElementById("tabHome").addEventListener("click", () => setTab("home"));
