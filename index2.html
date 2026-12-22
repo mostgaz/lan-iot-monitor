@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>ระบบตรวจสอบสายแลนผ่าน IoT</title>
+  <style>
+    :root, :root[data-theme="light"] {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --text: #0f172a;
+      --muted: #64748b;
+      --line: #cbd5e1;
+      --line-strong: #94a3b8;
+      --accent: #2563eb;
+      --accent-fg: #ffffff;
+      --pass-bg: #dcfce7;
+      --pass-fg: #15803d;
+      --fail-bg: #fee2e2;
+      --fail-fg: #b91c1c;
+    }
+    :root[data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --line: #334155;
+      --line-strong: #475569;
+      --accent: #3b82f6;
+      --accent-fg: #ffffff;
+      --pass-bg: #14532d;
+      --pass-fg: #86efac;
+      --fail-bg: #7f1d1d;
+      --fail-fg: #fca5a5;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      max-width: 100vw;
+      overflow-x: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      -webkit-text-size-adjust: 100%;
+    }
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .nav-group, .tool-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .nav-btn, .tool-btn, .tool-select {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .nav-btn:hover, .tool-btn:hover, .tool-select:hover {
+      border-color: var(--line-strong);
+      background: var(--surface-alt);
+    }
+    .nav-btn.active {
+      background: var(--text);
+      color: var(--bg);
+      border-color: var(--text);
+    }
+    .tool-btn.primary {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+    }
+    .tool-btn.sheet { background: var(--surface-alt); color: var(--text); }
+
+    .wrap {
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 18px 16px calc(32px + env(safe-area-inset-bottom));
+    }
+    .clock-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+    .status-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      font-weight: 700;
+      font-size: 12px;
+      background: var(--surface);
+      color: var(--muted);
+    }
+    .status-pill.pass { background: var(--pass-bg); color: var(--pass-fg); border-color: transparent; }
+    .status-pill.fail { background: var(--fail-bg); color: var(--fail-fg); border-color: transparent; }
+    .summary-text { color: var(--muted); }
+    .clock {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-left: auto;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 300px;
+      gap: 16px;
+      align-items: start;
+    }
+    .left-stack {
+      display: grid;
+      grid-template-columns: 126px minmax(0, 1fr);
+      gap: 12px;
+      align-items: center;
+    }
+    .arrow-label {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .arrow { color: var(--line-strong); font-size: 16px; line-height: 1; flex: 0 0 auto; }
+    .scroll-box {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: 12px;
+    }
+    table.sheet-table, table.seq-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      font-size: 13px;
+    }
+    table.sheet-table th, table.sheet-table td,
+    table.seq-table th, table.seq-table td {
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 12px;
+      text-align: center;
+      vertical-align: middle;
+    }
+    table.sheet-table th:last-child, table.sheet-table td:last-child,
+    table.seq-table th:last-child, table.seq-table td:last-child { border-right: 0; }
+    table.sheet-table tr:last-child td, table.seq-table tr:last-child td { border-bottom: 0; }
+    table.sheet-table th, table.seq-table th {
+      background: var(--surface-alt);
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .main-table td { height: 72px; font-size: 14px; }
+    .pin-ok { background: var(--pass-bg); color: var(--pass-fg); font-weight: 600; }
+    .pin-bad { background: var(--fail-bg); color: var(--fail-fg); font-weight: 600; }
+
+    .history-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .history-table { min-width: 720px; width: 100%; border-collapse: collapse; font-size: 13px; }
+    .history-table th, .history-table td {
+      border-bottom: 1px solid var(--line);
+      padding: 9px 10px;
+      text-align: left;
+    }
+    .history-table th { background: var(--surface-alt); color: var(--muted); font-weight: 600; white-space: nowrap; }
+    .msg { margin-top: 12px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+    .msg.err { color: var(--fail-fg); }
+    .hidden { display: none; }
+
+    @media (max-width: 900px) {
+      .main-grid { grid-template-columns: minmax(0, 1fr); }
+      .left-stack { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      .arrow-label { justify-content: flex-start; margin-top: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="nav-group">
+      <button id="tabHome" class="nav-btn active" type="button">หน้าหลัก</button>
+      <button id="tabHistory" class="nav-btn" type="button">บันทึกย้อนหลัง</button>
+    </div>
+    <div class="tool-group">
+      <button id="btnToggleTheme" class="tool-btn" type="button">โทนมืด</button>
+      <button id="btnLoad" class="tool-btn primary" type="button">โหลดจาก Google Sheets</button>
+      <a id="btnOpenSheet" class="tool-btn sheet" href="#" target="_blank" rel="noopener noreferrer">เปิด Google Sheets</a>
+      <select id="filterStatus" class="tool-select" aria-label="ตัวกรองสถานะ">
+        <option value="ALL">ทั้งหมด</option>
+        <option value="PASS">เฉพาะ PASS</option>
+        <option value="FAIL">เฉพาะ FAIL</option>
+      </select>
+      <button id="btnRandPass" class="tool-btn" type="button">สุ่ม PASS</button>
+      <button id="btnRandFail" class="tool-btn" type="button">สุ่ม FAIL</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="clock-row">
+      <div class="tool-group">
+        <span id="statusBadge" class="status-pill">สถานะ: -</span>
+        <span id="summaryText" class="summary-text">สรุป: -</span>
+      </div>
+      <div id="clockText" class="clock">08.00 PM</div>
+    </div>
+
+    <section id="viewHome">
+      <div class="main-grid">
+        <div class="left-stack">
+          <div class="arrow-label"><span>ค่ามาตรฐาน</span><span class="arrow">→</span></div>
+          <div class="scroll-box">
+            <table class="sheet-table main-table" style="min-width: 520px;">
+              <thead>
+                <tr>
+                  <th>ค่าความต้านทาน</th>
+                  <th>ค่าความต้านทานของสายคู่</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td id="stdRes">-</td>
+                  <td id="stdPair">-</td>
+                </tr>
+                <tr>
+                  <td id="measRes">-</td>
+                  <td id="measPair">-</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="arrow-label"><span>ผลที่วัดได้</span><span class="arrow">→</span></div>
+          <div class="scroll-box">
+            <table class="sheet-table main-table" style="min-width: 520px;">
+              <tbody>
+                <tr>
+                  <td id="stdResMirror">-</td>
+                  <td id="stdPairMirror">-</td>
+                </tr>
+                <tr>
+                  <td id="measResMirror">-</td>
+                  <td id="measPairMirror">-</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="scroll-box">
+          <table class="seq-table" style="min-width: 260px;">
+            <thead>
+              <tr><th colspan="2">การเรียงลำดับของสาย</th></tr>
+              <tr><th>ค่ามาตรฐาน</th><th>ค่าที่วัดได้</th></tr>
+            </thead>
+            <tbody id="seqBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="viewHistory" class="history-card hidden">
+      <div class="scroll-box">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>เวลา</th>
+              <th>สถานะ</th>
+              <th>Wire Map</th>
+              <th>R (Ω)</th>
+              <th>Avg R</th>
+              <th>สรุป</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div id="msg" class="msg">พร้อมใช้งาน</div>
+  </main>
+
+  <script>
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycby17ffI4xi2wbuEbcGXfaMxyOh8GVeseYDICubvbZeF95QW6ZgtNxxr8sPNLpQfURf8vQ/exec";
+    const GOOGLE_SHEET_URL = "PUT_YOUR_GOOGLE_SHEET_URL_HERE";
+    const THEME_STORAGE_KEY = "lan_iot_theme";
+
+    const STD_ORDER = ["1", "2", "3", "4", "5", "6", "7", "8"];
+    const STD_AVG_R = "≤ 0.50 Ω";
+    const STD_PAIR_R = "≤ 0.20 Ω diff";
+
+    const PASS_POOL = [
+      {
+        label: "มาตรฐาน T568B",
+        wireMap: "1:OK,2:OK,3:OK,4:OK,5:OK,6:OK,7:OK,8:OK",
+        resistance: "0.4,0.4,0.5,0.4,0.4,0.5,0.4,0.4",
+        avg: 0.44,
+        summary: "ALL 8 OK (T568B)"
+      },
+      {
+        label: "ค่าต่ำสม่ำเสมอ",
+        wireMap: "1:OK,2:OK,3:OK,4:OK,5:OK,6:OK,7:OK,8:OK",
+        resistance: "0.3,0.3,0.3,0.3,0.3,0.3,0.3,0.3",
+        avg: 0.30,
+        summary: "ALL 8 OK (LOW R)"
+      },
+      {
+        label: "ผ่านเกณฑ์ขอบบน",
+        wireMap: "1:OK,2:OK,3:OK,4:OK,5:OK,6:OK,7:OK,8:OK",
+        resistance: "0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5",
+        avg: 0.50,
+        summary: "ALL 8 OK (BORDERLINE)"
+      }
+    ];
+
+    const FAIL_POOL = [
+      {
+        label: "สายขาด Pin 2 (OPEN)",
+        wireMap: "1:OK,2:OPEN,3:OK,4:OK,5:OK,6:OK,7:OK,8:OK",
+        resistance: "0.4,NA,0.4,0.4,0.4,0.5,0.4,0.4",
+        avg: 0.41,
+        summary: "FAIL: OPEN PIN 2"
+      },
+      {
+        label: "สลับคู่ Pin 3 & 6 (MISWIRE)",
+        wireMap: "1:OK,2:OK,3:MISWIRE,4:OK,5:OK,6:MISWIRE,7:OK,8:OK",
+        resistance: "0.4,0.4,0.8,0.4,0.4,0.8,0.4,0.4",
+        avg: 0.51,
+        summary: "FAIL: SPLIT PAIR 3-6"
+      },
+      {
+        label: "ช็อตกัน Pin 4-5 (SHORT)",
+        wireMap: "1:OK,2:OK,3:OK,4:SHORT,5:SHORT,6:OK,7:OK,8:OK",
+        resistance: "0.4,0.4,0.4,0.1,0.1,0.4,0.4,0.4",
+        avg: 0.31,
+        summary: "FAIL: SHORT PIN 4-5"
+      },
+      {
+        label: "ความต้านทานสูง Pin 7",
+        wireMap: "1:OK,2:OK,3:OK,4:OK,5:OK,6:OK,7:HIGH_R,8:OK",
+        resistance: "0.4,0.5,0.4,0.5,0.4,0.4,2.8,0.5",
+        avg: 0.74,
+        summary: "FAIL: HIGH R PIN 7"
+      }
+    ];
+
+    let allRows = [];
+    let lastPresetIndex = { PASS: -1, FAIL: -1 };
+    const msgEl = document.getElementById("msg");
+
+    function safeStorageGet(key) {
+      try { return localStorage.getItem(key); } catch (_) { return null; }
+    }
+    function safeStorageSet(key, val) {
+      try { localStorage.setItem(key, val); } catch (_) {}
+    }
+
+    function applyTheme(theme) {
+      const next = theme === "dark" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", next);
+      safeStorageSet(THEME_STORAGE_KEY, next);
+      const btn = document.getElementById("btnToggleTheme");
+      if (btn) btn.textContent = next === "dark" ? "โทนสว่าง" : "โทนมืด";
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+      applyTheme(current === "dark" ? "light" : "dark");
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById("clockText").textContent = now.toLocaleTimeString("en-US", {
+        hour: "2-digit", minute: "2-digit", hour12: true
+      });
+    }
+
+    function formatNowLocal() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ` +
+             `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    }
+
+    function setTab(tab) {
+      const isHome = tab === "home";
+      document.getElementById("viewHome").classList.toggle("hidden", !isHome);
+      document.getElementById("viewHistory").classList.toggle("hidden", isHome);
+      document.getElementById("tabHome").classList.toggle("active", isHome);
+      document.getElementById("tabHistory").classList.toggle("active", !isHome);
+    }
+
+    function parseWireMap(text) {
+      const map = {};
+      String(text || "").split(",").forEach(part => {
+        const clean = part.trim();
+        if (!clean) return;
+        const [pin, state] = clean.split(":");
+        if (pin) map[pin.trim()] = (state || "OK").trim();
+      });
+      return map;
+    }
+
+    function render() {
+      try {
+        const filter = document.getElementById("filterStatus").value;
+        const dataRows = allRows.slice(1).reverse();
+        const latest = dataRows[0] || null;
+
+        const status = latest ? String(latest[1] || "-").toUpperCase() : "-";
+        const badge = document.getElementById("statusBadge");
+        badge.textContent = `สถานะ: ${status}`;
+        badge.className = "status-pill" + (status === "PASS" ? " pass" : status === "FAIL" ? " fail" : "");
+        document.getElementById("summaryText").textContent = latest ? `สรุป: ${latest[5] ?? "-"}` : "สรุป: -";
+
+        const resList = latest ? String(latest[3] || "").split(",").map(s => s.trim()).filter(Boolean) : [];
+        const avgR = latest ? `${latest[4] ?? "-"} Ω` : "-";
+        const pairDiff = resList.length ? `${resList[0]} / ${resList[1] ?? "-"} Ω` : "-";
+
+        document.getElementById("stdRes").textContent = STD_AVG_R;
+        document.getElementById("stdPair").textContent = STD_PAIR_R;
+        document.getElementById("measRes").textContent = avgR;
+        document.getElementById("measPair").textContent = pairDiff;
+
+        document.getElementById("stdResMirror").textContent = STD_AVG_R;
+        document.getElementById("stdPairMirror").textContent = STD_PAIR_R;
+        document.getElementById("measResMirror").textContent = latest ? (latest[3] ?? "-") : "-";
+        document.getElementById("measPairMirror").textContent = latest ? (latest[5] ?? "-") : "-";
+
+        const wireMap = parseWireMap(latest ? latest[2] : "");
+        document.getElementById("seqBody").innerHTML = STD_ORDER.map(pin => {
+          const val = wireMap[pin] || "-";
+          const cls = val === "-" ? "" : (/OK/i.test(val) ? "pin-ok" : "pin-bad");
+          return `<tr><td>Pin ${pin}</td><td class="${cls}">${pin}:${val}</td></tr>`;
+        }).join("");
+
+        const filtered = dataRows.filter(r => filter === "ALL" || String(r[1] || "").toUpperCase() === filter);
+        document.getElementById("historyBody").innerHTML = filtered.slice(0, 50).map(r => `
+          <tr>
+            <td>${r[0] ?? ""}</td>
+            <td>${r[1] ?? ""}</td>
+            <td>${r[2] ?? ""}</td>
+            <td>${r[3] ?? ""}</td>
+            <td>${r[4] ?? ""}</td>
+            <td>${r[5] ?? ""}</td>
+          </tr>
+        `).join("");
+      } catch (err) {
+        msgEl.className = "msg err";
+        msgEl.textContent = "แสดงผลผิดพลาด: " + err.message;
+      }
+    }
+
+    async function loadFromSheet() {
+      msgEl.className = "msg";
+      msgEl.textContent = "กำลังโหลดข้อมูลจาก Google Sheets...";
+      try {
+        const res = await fetch(WEB_APP_URL);
+        const json = await res.json();
+        if (!json.ok) throw new Error("API returned ok:false");
+        allRows = json.rows || [];
+        render();
+        msgEl.textContent = allRows.length > 1
+          ? `โหลดสำเร็จ (${allRows.length - 1} รายการ)`
+          : "เชื่อมต่อสำเร็จ แต่ยังไม่มีแถวข้อมูลในชีต";
+      } catch (err) {
+        msgEl.className = "msg err";
+        msgEl.textContent = "โหลดไม่สำเร็จ: " + err.message;
+      }
+    }
+
+    function pickRandom(pool, status) {
+      let idx = Math.floor(Math.random() * pool.length);
+      if (pool.length > 1 && idx === lastPresetIndex[status]) {
+        idx = (idx + 1) % pool.length;
+      }
+      lastPresetIndex[status] = idx;
+      return pool[idx];
+    }
+
+    function runRandomMock(status) {
+      const pool = status === "PASS" ? PASS_POOL : FAIL_POOL;
+      const item = pickRandom(pool, status);
+      const now = formatNowLocal();
+      const row = [now, status, item.wireMap, item.resistance, item.avg, item.summary];
+      if (!Array.isArray(allRows) || !allRows.length) {
+        allRows = [["Timestamp", "Status", "WireMap", "ResistanceOhm", "AvgResistanceOhm", "Summary"]];
+      }
+      allRows.push(row);
+
+      const filterEl = document.getElementById("filterStatus");
+      if (filterEl && filterEl.value !== "ALL" && filterEl.value !== status) {
+        filterEl.value = "ALL";
+      }
+
+      updateClock();
+      render();
+      msgEl.className = "msg";
+      msgEl.textContent = `สุ่ม ${status} (${now}): ${item.label} (ยังไม่บันทึกลง Sheet)`;
+    }
+
+    const openSheetEl = document.getElementById("btnOpenSheet");
+    if (openSheetEl && GOOGLE_SHEET_URL && !GOOGLE_SHEET_URL.includes("PUT_YOUR_")) {
+      openSheetEl.href = GOOGLE_SHEET_URL;
+    }
+
+    document.getElementById("btnToggleTheme").addEventListener("click", toggleTheme);
+    document.getElementById("tabHome").addEventListener("click", () => setTab("home"));
+    document.getElementById("tabHistory").addEventListener("click", () => setTab("history"));
+    document.getElementById("btnLoad").addEventListener("click", loadFromSheet);
+    document.getElementById("filterStatus").addEventListener("change", render);
+    document.getElementById("btnRandPass").addEventListener("click", () => runRandomMock("PASS"));
+    document.getElementById("btnRandFail").addEventListener("click", () => runRandomMock("FAIL"));
+
+    applyTheme(safeStorageGet(THEME_STORAGE_KEY) || "light");
+    updateClock();
+    setInterval(updateClock, 30000);
+    render();
+    loadFromSheet();
+  </script>
+</body>
+</html>
